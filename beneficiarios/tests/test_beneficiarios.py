@@ -33,9 +33,27 @@ def test_titular_de_empresa_precisa_de_unidade(empresa):
         Beneficiario(cliente=empresa, nome="Sem unidade").full_clean()
 
 
-def test_dependente_precisa_de_parentesco(titular):
-    with pytest.raises(ValidationError):
-        Beneficiario(cliente=titular.cliente, titular=titular, nome="X").full_clean()
+def test_dependente_pode_ficar_sem_parentesco(titular):
+    """Pedido do escritório: o parentesco é opcional e, vazio, a pessoa aparece como Dependente."""
+    dependente = Beneficiario(cliente=titular.cliente, titular=titular, nome="Sem parentesco")
+    dependente.full_clean()
+    dependente.save()
+    assert dependente.papel == "Dependente"
+    assert titular.papel == "Titular"
+    dependente.parentesco = "FI"
+    assert dependente.papel == "Filho(a)"
+
+
+def test_titular_nao_tem_parentesco(empresa, filial):
+    with pytest.raises(ValidationError, match="Só o dependente tem parentesco"):
+        Beneficiario(cliente=empresa, unidade=filial, nome="X", parentesco="FI").full_clean()
+
+
+def test_dependente_segue_a_unidade_do_titular(titular, filial):
+    with pytest.raises(ValidationError, match="segue a unidade do titular"):
+        Beneficiario(
+            cliente=titular.cliente, titular=titular, unidade=filial, nome="X"
+        ).full_clean()
 
 
 def test_dependente_de_dependente_e_barrado(conjuge):
@@ -142,6 +160,21 @@ def test_vidas_em_data_passada(empresa, matriz, saude):
 # ------------------------------------------------------------------
 # Telas
 # ------------------------------------------------------------------
+
+
+def test_cadastrar_dependente_sem_parentesco(logado, titular):
+    resposta = logado.post(
+        reverse("beneficiarios:novo_dependente", args=[titular.pk]), {"nome": "Dora Dependente"}
+    )
+    assert resposta.status_code == 302
+    dora = titular.dependentes.get(nome="Dora Dependente")
+    assert dora.parentesco == ""
+    pagina = logado.get(dora.get_absolute_url()).content.decode()
+    assert "Dependente de" in pagina and "Dependente ()" not in pagina
+    da_titular = logado.get(titular.get_absolute_url()).content.decode()
+    assert 'Dora Dependente</a> <span class="small text-body-secondary">Dependente</span>' in (
+        da_titular
+    )
 
 
 def test_cadastrar_titular_e_incluir_com_dependentes_escolhidos(

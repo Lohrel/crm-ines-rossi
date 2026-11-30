@@ -47,7 +47,7 @@
       <a href="{{ item.get_absolute_url }}" class="fw-semibold">{{ item.nome }}</a>{% if item.tem_plano and not item.em_algum_plano %} <span class="badge text-bg-secondary">Inativo</span>{% endif %}
       {% for plano in item.planos %} <span class="badge selo-plano">{{ plano.contrato.ramo }}{% if plano.plano %} {{ plano.plano }}{% endif %}</span>{% endfor %}
       <div class="small text-body-secondary">
-        {% if item.eh_titular %}Titular{% else %}{{ item.get_parentesco_display }} de {{ item.titular.nome }}{% endif %}
+        {{ item.papel }}{% if not item.eh_titular %} de {{ item.titular.nome }}{% endif %}
         · {{ item.cliente }}{% if item.unidade_efetiva %} · {{ item.unidade_efetiva }}{% endif %}
         {% if item.matricula_efetiva %} · Matr. {{ item.matricula_efetiva }}{% endif %}
         {% if item.cpf %} · CPF {{ item.cpf_formatado }}{% endif %}

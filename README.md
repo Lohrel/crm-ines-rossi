@@ -60,6 +60,7 @@ Cada etapa só começa quando a anterior está testada e em uso.
 - [ ] **19.** Ver os anexos sem baixar: PDF e imagens (documentos do cliente e da seguradora e arquivos das pessoas) abrem numa página do sistema, com os botões "Baixar" e "Abrir em outra aba"; Word e Excel continuam só com download
 - [ ] **20.** Funcionário novo numa tela só: o cadastro do titular (e do dependente) traz o pedido de inclusão, com um pedido Em análise para cada plano marcado, e a lista de Movimentações ganha o botão "Nova inclusão"
 - [ ] **21.** Empresas com muitas filiais: na página da empresa, cada unidade é uma linha com o nome, que abre os dados ao clicar (com filtro acima de 5 unidades), e os contatos e contratos resumem as unidades ("Todas as 45 unidades", "18 de 45 unidades", que abre a lista); nos formulários, as unidades ficam em colunas, com "Marcar todas"
+- [ ] **22.** Parentesco do dependente opcional: o dependente pode ser cadastrado sem o parentesco e aparece como "Dependente" nas telas, nos relatórios e no Excel
 
 As telas usam o Bootstrap com as cores, a fonte e o logo da corretora (etapa 10a). Problemas de uso encontrados nos testes são corrigidos na própria etapa.
 

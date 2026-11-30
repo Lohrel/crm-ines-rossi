@@ -54,7 +54,7 @@
         <tr{% if vinculo.contrato.seguradora.cor %} class="faixa-seguradora cor-{{ vinculo.contrato.seguradora.cor }}"{% endif %}>
           <td>
             <a href="{{ pessoa.get_absolute_url }}" class="fw-semibold">{{ pessoa.nome }}</a>
-            <div class="small text-body-secondary">{% if pessoa.eh_titular %}Titular{% if pessoa.matricula %} · matr. {{ pessoa.matricula }}{% endif %}{% else %}{{ pessoa.get_parentesco_display }}{% endif %}{% if pessoa.cpf %} · <span class="text-nowrap">CPF {{ pessoa.cpf_formatado }}</span>{% endif %}</div>
+            <div class="small text-body-secondary">{{ pessoa.papel }}{% if pessoa.eh_titular and pessoa.matricula %} · matr. {{ pessoa.matricula }}{% endif %}{% if pessoa.cpf %} · <span class="text-nowrap">CPF {{ pessoa.cpf_formatado }}</span>{% endif %}</div>
           </td>
           <td>{{ pessoa.cliente }}{% if pessoa.unidade_efetiva %}<div class="small text-body-secondary">{{ pessoa.unidade_efetiva }}</div>{% endif %}</td>
           <td>{{ vinculo.contrato.ramo }}<div class="small text-body-secondary">{% include "apolices/_seguradora.html" with seguradora=vinculo.contrato.seguradora %} {{ vinculo.contrato.numero }}{% if vinculo.contrato.produto %} · {{ vinculo.contrato.produto }}{% endif %}</div>{% if vinculo.plano %}<div class="small">Plano {{ vinculo.plano }}</div>{% endif %}</td>
