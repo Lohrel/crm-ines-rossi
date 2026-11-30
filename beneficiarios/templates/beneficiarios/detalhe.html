@@ -13,7 +13,7 @@
   <div>
     <h1 class="h3 mb-1">{{ object.nome }}</h1>
     {% if object.eh_titular %}<span class="badge text-bg-light border">Titular</span>
-    {% else %}<span class="badge text-bg-light border">Dependente ({{ object.get_parentesco_display }}) de <a href="{{ object.titular.get_absolute_url }}">{{ object.titular }}</a></span>{% endif %}
+    {% else %}<span class="badge text-bg-light border">Dependente{% if object.parentesco %} ({{ object.get_parentesco_display }}){% endif %} de <a href="{{ object.titular.get_absolute_url }}">{{ object.titular }}</a></span>{% endif %}
   </div>
   <div class="d-flex gap-2">
     <a href="{% url 'beneficiarios:editar' object.pk %}" class="btn btn-outline-primary">Editar</a>
@@ -89,7 +89,7 @@
   <ul class="list-group list-group-flush">
   {% for dependente in dependentes %}
     <li class="list-group-item d-flex flex-wrap justify-content-between gap-2">
-      <span><a href="{{ dependente.get_absolute_url }}">{{ dependente.nome }}</a> <span class="small text-body-secondary">{{ dependente.get_parentesco_display }}</span></span>
+      <span><a href="{{ dependente.get_absolute_url }}">{{ dependente.nome }}</a> <span class="small text-body-secondary">{{ dependente.papel }}</span></span>
       <span>{% for plano in dependente.planos %}<span class="badge selo-plano me-1">{{ plano.contrato.ramo }}</span>{% empty %}<span class="small text-body-secondary">Sem plano ativo</span>{% endfor %}</span>
     </li>
   {% empty %}

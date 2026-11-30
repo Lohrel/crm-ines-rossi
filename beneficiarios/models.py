@@ -65,6 +65,7 @@ class Beneficiario(ExclusaoProtegida, MeiosDeContato, Registro):
         blank=True,
         related_name="dependentes",
     )
+    # Opcional: o dependente pode ser cadastrado sem o parentesco (aparece como "Dependente").
     parentesco = models.CharField(max_length=2, choices=Parentesco.choices, blank=True)
     unidade = models.ForeignKey(
         Unidade,
@@ -104,10 +105,10 @@ class Beneficiario(ExclusaoProtegida, MeiosDeContato, Registro):
             ),
             models.CheckConstraint(
                 condition=Q(titular__isnull=True, parentesco="")
-                | Q(titular__isnull=False, unidade__isnull=True) & ~Q(parentesco=""),
+                | Q(titular__isnull=False, unidade__isnull=True),
                 name="beneficiario_parentesco_so_de_dependente",
                 violation_error_message=(
-                    "Dependente precisa de parentesco e segue a unidade do titular."
+                    "Só o dependente tem parentesco, e ele segue a unidade do titular."
                 ),
             ),
         ]
@@ -121,6 +122,13 @@ class Beneficiario(ExclusaoProtegida, MeiosDeContato, Registro):
     @property
     def eh_titular(self) -> bool:
         return self.titular_id is None
+
+    @property
+    def papel(self) -> str:
+        """ "Titular", o parentesco do dependente ou, sem parentesco, "Dependente"."""
+        if self.eh_titular:
+            return "Titular"
+        return self.get_parentesco_display() or "Dependente"
 
     @property
     def unidade_efetiva(self) -> Unidade | None:

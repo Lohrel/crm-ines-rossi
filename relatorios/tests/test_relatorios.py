@@ -171,6 +171,15 @@ def test_vidas_em_excel(logado, vidas, titular):
     assert ("Bruno Cônjuge", "Cônjuge/companheiro(a)") in [linha[:2] for linha in linhas]
 
 
+def test_dependente_sem_parentesco_nos_relatorios(logado, vidas, conjuge):
+    Beneficiario.objects.filter(pk=conjuge.pk).update(parentesco="")
+    pagina = logado.get(VIDAS).content.decode()
+    assert "Bruno Cônjuge" in pagina
+    aba = planilha(logado.get(VIDAS, {"formato": "excel"}))
+    linhas = colunas(aba, "Nome", "Titular ou dependente")
+    assert ("Bruno Cônjuge", "Dependente") in linhas
+
+
 def test_vidas_consultas_nao_crescem(logado, vidas, empresa, filial, saude):
     antes = consultas_da_pagina(logado, VIDAS)
     for numero in range(5):

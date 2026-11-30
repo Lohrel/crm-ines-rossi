@@ -80,7 +80,11 @@ class DependenteForm(BeneficiarioFormBase):
         if titular is not None:
             self.instance.titular = titular
             self.instance.cliente = titular.cliente
-        self.fields["parentesco"].required = True
+        # O parentesco é opcional (pedido do escritório): sem ele, a pessoa aparece como Dependente.
+        self.fields["parentesco"].choices = [
+            ("", "Não informado"),
+            *Beneficiario.Parentesco.choices,
+        ]
 
 
 class VinculoForm(BootstrapFormMixin, forms.ModelForm):

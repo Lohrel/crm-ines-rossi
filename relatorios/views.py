@@ -133,7 +133,7 @@ class VidasView(RelatorioView):
             str(pessoa.cliente),
             str(pessoa.unidade_efetiva or ""),
             pessoa.nome,
-            "Titular" if pessoa.eh_titular else pessoa.get_parentesco_display(),
+            pessoa.papel,
             pessoa.cpf_formatado,
             pessoa.data_nascimento,
             pessoa.matricula_efetiva,
@@ -209,7 +209,7 @@ class MovimentacoesView(RelatorioView):
             plano = f"{mov.nome_do_plano_anterior} para {mov.nome_do_plano}"
         return [
             pessoa.nome,
-            "Titular" if pessoa.eh_titular else pessoa.get_parentesco_display(),
+            pessoa.papel,
             str(mov.cliente),
             str(pessoa.unidade_efetiva or ""),
             mov.get_tipo_display(),

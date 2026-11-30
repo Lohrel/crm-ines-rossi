@@ -36,7 +36,7 @@
         <tr{% if mov.contrato.seguradora.cor %} class="faixa-seguradora cor-{{ mov.contrato.seguradora.cor }}"{% endif %}>
           <td>
             <a href="{{ mov.get_absolute_url }}" class="fw-semibold">{{ mov.beneficiario.nome }}</a>
-            <div class="small text-body-secondary">{% if mov.beneficiario.eh_titular %}Titular{% else %}{{ mov.beneficiario.get_parentesco_display }}{% endif %}</div>
+            <div class="small text-body-secondary">{{ mov.beneficiario.papel }}</div>
           </td>
           <td>{{ mov.cliente }}{% if mov.beneficiario.unidade_efetiva %}<div class="small text-body-secondary">{{ mov.beneficiario.unidade_efetiva }}</div>{% endif %}</td>
           <td>

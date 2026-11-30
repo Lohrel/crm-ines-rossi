@@ -215,6 +215,10 @@ pytest -q
   `clientes/_unidades_resumidas.html`. Caixas de marcar com mais de 10 opções ficam em colunas,
   com "Marcar todas" (`clientes/_campos.html`). Sem migração. Comentário de template com várias
   linhas usa `{% comment %}`: o `{# #}` só vale numa linha e aparecia na página.
+- **22. Parentesco opcional**: branch `etapa-22-campos-opcionais`, esperando o Lohrel testar
+  (pedido dele: só o parentesco do dependente; os outros campos obrigatórios continuam). Sem
+  parentesco, a pessoa aparece como "Dependente" (`Beneficiario.papel`). A migração só afrouxa a
+  regra do banco (`beneficiario_parentesco_so_de_dependente`), sem mexer em dados.
 - Próxima etapa:
   - **10d. Celular**, depois do merge da 10c: as listas viram fichas abaixo de 576 px e os filtros
     ficam recolhidos num botão (combinado com o Lohrel). Com ela e a aprovação do painel pela
