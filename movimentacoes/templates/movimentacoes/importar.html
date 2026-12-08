@@ -14,7 +14,9 @@
   <div class="card-header fw-semibold">Enviar a planilha de controle de uma empresa</div>
   <div class="card-body">
     <p class="text-body-secondary">
-      Vale a planilha no modelo do escritório ou a baixada aqui. Nada é gravado antes da sua confirmação: primeiro
+      Vale a planilha no modelo do escritório, a baixada em Planilha mensal ou o modelo de inclusões em lote: escolha
+      a empresa e clique em "Baixar modelo". Ele já vem com listas para escolher o solicitante, o status, o plano e
+      a filial. Nada é gravado antes da sua confirmação: primeiro
       aparece uma prévia do que vai acontecer com cada linha.
     </p>
     <ul class="small text-body-secondary">
@@ -41,6 +43,7 @@
         <div class="col-md-3">
           <div class="form-label invisible" aria-hidden="true">.</div>
           <button type="submit" class="btn btn-primary w-100">Ver prévia</button>
+          <button type="submit" class="btn btn-outline-primary w-100 mt-2" formaction="{% url 'movimentacoes:modelo_planilha' %}" formnovalidate>Baixar modelo</button>
         </div>
       </div>
     </form>

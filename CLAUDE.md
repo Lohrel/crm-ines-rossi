@@ -225,7 +225,10 @@ pytest -q
   acha o titular pela matrícula, pelo CPF ou pelo nome, e o dependente pelo CPF ou pelo nome;
   cadastra o titular novo com eles; preenche o que falta; e deixa de fora a linha com CPF ou
   nascimento inválido ou diferente do cadastro, ou com o CPF de outra pessoa (regra da 12d). A
-  planilha baixada do sistema não ganhou as colunas. Ficou para depois, se ele pedir: cadastrar
+  planilha baixada do sistema não ganhou as colunas. Pedido dele no mesmo PR: o botão "Baixar
+  modelo" da tela de importação gera o modelo de inclusões em lote da empresa
+  (`movimentacoes/modelo.py`), com uma aba INCLUSÕES e listas (solicitante, status, plano e
+  filial) tiradas de uma aba escondida LISTAS, que a importação ignora. Ficou para depois, se ele pedir: cadastrar
   o dependente novo pela planilha (ele quer verificar antes). Sem migração.
 - Próxima etapa:
   - **10d. Celular**, depois do merge da 10c: as listas viram fichas abaixo de 576 px e os filtros

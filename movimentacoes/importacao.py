@@ -37,6 +37,7 @@ from clientes.planilhas import (
     conferir_tamanho,
     mesmo_codigo,
 )
+from movimentacoes.modelo import ABA_DAS_LISTAS
 from movimentacoes.models import Etapa, Movimentacao
 
 # Nome de cada coluna da planilha (sem acento, em maiúsculas) e o dado que ela traz.
@@ -165,6 +166,8 @@ def ler_planilha(arquivo) -> tuple[list[Linha], list[str]]:
 def _ler_abas(livro) -> tuple[list[Linha], list[str]]:
     linhas, avisos = [], []
     for indice, folha in enumerate(livro.worksheets):
+        if folha.title == ABA_DAS_LISTAS:
+            continue  # as opções das listas do modelo baixado do sistema
         cabecalho = _cabecalho(list(folha.iter_rows(max_row=10, values_only=True)))
         if cabecalho is None:
             avisos.append(f'Aba "{folha.title}" ficou de fora: não tem a linha com NOME.')

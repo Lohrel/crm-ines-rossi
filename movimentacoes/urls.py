@@ -9,6 +9,7 @@ urlpatterns = [
     path("nova-inclusao/", views.EscolherClienteDaInclusaoView.as_view(), name="nova_inclusao"),
     path("planilha/", views.PlanilhaView.as_view(), name="planilha"),
     path("planilha/importar/", views.ImportarPlanilhaView.as_view(), name="importar_planilha"),
+    path("planilha/modelo/", views.ModeloDePlanilhaView.as_view(), name="modelo_planilha"),
     path(
         "beneficiario/<int:beneficiario_pk>/<str:tipo>/",
         views.MovimentacaoCreateView.as_view(),
