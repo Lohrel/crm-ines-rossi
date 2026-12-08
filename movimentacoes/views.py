@@ -35,6 +35,7 @@ from movimentacoes.importacao import (
     desempacotar,
     empacotar,
 )
+from movimentacoes.modelo import ModeloDePlanilha
 from movimentacoes.models import Etapa, Movimentacao
 from movimentacoes.planilha import TIPO_XLSX, PlanilhaDoMes
 
@@ -326,6 +327,35 @@ class PlanilhaView(TemplateView):
             "form": self.form,
             "contratos_de_vida": contratos_de_vida,
         }
+
+
+class ModeloDePlanilhaView(View):
+    """Baixa o modelo da planilha de inclusões de uma empresa, com as listas dela.
+
+    Vem do botão "Baixar modelo" do formulário de importação (um POST, que leva a empresa
+    escolhida); o GET (ex.: endereço digitado) volta para a importação."""
+
+    http_method_names = ["get", "post"]
+
+    def get(self, request, *args, **kwargs):
+        return redirect("movimentacoes:importar_planilha")
+
+    def post(self, request, *args, **kwargs):
+        campo = ImportacaoForm().fields["cliente"]
+        try:
+            cliente = campo.clean(request.POST.get("cliente"))
+        except ValidationError:
+            messages.error(request, "Escolha a empresa para baixar o modelo.")
+            return redirect("movimentacoes:importar_planilha")
+        modelo = ModeloDePlanilha(cliente)
+        resposta = FileResponse(
+            BytesIO(modelo.gerar()),
+            as_attachment=True,
+            filename=modelo.nome_do_arquivo,
+            content_type=TIPO_XLSX,
+        )
+        resposta["Cache-Control"] = "private, no-store"
+        return resposta
 
 
 class ImportarPlanilhaView(TemplateView):

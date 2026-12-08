@@ -219,6 +219,17 @@ pytest -q
   (pedido dele: só o parentesco do dependente; os outros campos obrigatórios continuam). Sem
   parentesco, a pessoa aparece como "Dependente" (`Beneficiario.papel`). A migração só afrouxa a
   regra do banco (`beneficiario_parentesco_so_de_dependente`), sem mexer em dados.
+- **23. CPF e nascimento na planilha mensal**: branch `etapa-23-cpf-e-nascimento-na-planilha`,
+  esperando o Lohrel testar (pedido dele, ao perguntar das inclusões em lote). A importação da
+  planilha mensal (`movimentacoes/importacao.py`) aceita as colunas opcionais CPF e NASCIMENTO:
+  acha o titular pela matrícula, pelo CPF ou pelo nome, e o dependente pelo CPF ou pelo nome;
+  cadastra o titular novo com eles; preenche o que falta; e deixa de fora a linha com CPF ou
+  nascimento inválido ou diferente do cadastro, ou com o CPF de outra pessoa (regra da 12d). A
+  planilha baixada do sistema não ganhou as colunas. Pedido dele no mesmo PR: o botão "Baixar
+  modelo" da tela de importação gera o modelo de inclusões em lote da empresa
+  (`movimentacoes/modelo.py`), com uma aba INCLUSÕES e listas (solicitante, status, plano e
+  filial) tiradas de uma aba escondida LISTAS, que a importação ignora. Ficou para depois, se ele pedir: cadastrar
+  o dependente novo pela planilha (ele quer verificar antes). Sem migração.
 - Próxima etapa:
   - **10d. Celular**, depois do merge da 10c: as listas viram fichas abaixo de 576 px e os filtros
     ficam recolhidos num botão (combinado com o Lohrel). Com ela e a aprovação do painel pela

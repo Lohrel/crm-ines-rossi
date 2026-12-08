@@ -5,6 +5,8 @@ inclusão, e cada linha da aba ALTERAÇÕES DE PLANO, um pedido de alteração. 
 pessoa é achada pela matrícula (titular) ou pelo nome (dependente); o plano,
 pela coluna PLANO (um plano cadastrado no contrato, como TNPQ, ou o "Produto/plano"
 do contrato); o solicitante, pelo primeiro nome entre os contatos da empresa.
+As colunas CPF e NASCIMENTO, se existirem, são conferidas com o cadastro: o que
+falta é preenchido, e o que não bate deixa a linha de fora.
 
 A prévia faz tudo dentro de uma transação desfeita no fim, para mostrar
 exatamente o que vai acontecer; ao confirmar, faz de novo, agora gravando.
@@ -16,6 +18,7 @@ Processado avança.
 import re
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timedelta
+from typing import NamedTuple
 
 from django.core import signing
 from django.core.exceptions import ValidationError
@@ -25,6 +28,7 @@ from openpyxl.utils.datetime import from_excel
 
 from apolices.models import Contrato, Plano
 from beneficiarios.models import Beneficiario, Vinculo
+from clientes.documentos import CPF
 from clientes.models import Cliente, Contato, Unidade
 from clientes.planilhas import (
     NAO_LEU,
@@ -33,6 +37,7 @@ from clientes.planilhas import (
     conferir_tamanho,
     mesmo_codigo,
 )
+from movimentacoes.modelo import ABA_DAS_LISTAS
 from movimentacoes.models import Etapa, Movimentacao
 
 # Nome de cada coluna da planilha (sem acento, em maiúsculas) e o dado que ela traz.
@@ -54,10 +59,15 @@ COLUNAS = {
     "OBSERVACAO": "observacao",
     "OBS": "observacao",
     "FILIAL": "filial",
+    "CPF": "cpf",
+    "NASCIMENTO": "nascimento",
+    "DATA DE NASCIMENTO": "nascimento",
+    "DATA NASCIMENTO": "nascimento",
+    "NASC": "nascimento",
 }
 # Os dados que as colunas trazem.
 DADOS = set(COLUNAS.values())
-DATAS = {"digitada_em", "vigencia"}
+DATAS = {"digitada_em", "vigencia", "nascimento"}
 FEITAS = {"PROCESSADO", "PROCESSADA", "CONCLUIDO", "CONCLUIDA"}
 PENDENTES = {"PENDENTE", "EM ANALISE"}
 # Aba das alterações de plano (ex.: ALTERAÇÕES DE PLANO); as outras são de inclusão.
@@ -100,6 +110,11 @@ class Linha:
         return self.valores.get(nome, "")
 
     @property
+    def cpf_formatado(self) -> str:
+        """O CPF da linha com pontos e traço (para a prévia), se tiver 11 números."""
+        return CPF(CPF(self["cpf"]).valor.zfill(11)).formatado() if self["cpf"] else ""
+
+    @property
     def dependente(self) -> bool:
         return chave(self["cadastro"]) in ("DEPENDENTE", "DEP")
 
@@ -108,12 +123,16 @@ def _texto(valor, coluna: str) -> str:
     if valor is None:
         return ""
     if coluna in DATAS:
-        if isinstance(valor, (int, float)) and 20000 < valor < 80000:
-            valor = from_excel(valor)  # data guardada como número
+        # Data guardada como número (o nascimento pode ser bem antigo).
+        menor = 3000 if coluna == "nascimento" else 20000
+        if isinstance(valor, (int, float)) and menor < valor < 80000:
+            valor = from_excel(valor)
         if isinstance(valor, (datetime, date)):
             return f"{valor:%d/%m/%Y}"
     if isinstance(valor, float) and valor.is_integer():
         valor = int(valor)
+    if coluna == "cpf" and isinstance(valor, int):
+        return f"{valor:011d}"  # CPF guardado como número perde o zero da frente
     return " ".join(str(valor).split())
 
 
@@ -147,6 +166,8 @@ def ler_planilha(arquivo) -> tuple[list[Linha], list[str]]:
 def _ler_abas(livro) -> tuple[list[Linha], list[str]]:
     linhas, avisos = [], []
     for indice, folha in enumerate(livro.worksheets):
+        if folha.title == ABA_DAS_LISTAS:
+            continue  # as opções das listas do modelo baixado do sistema
         cabecalho = _cabecalho(list(folha.iter_rows(max_row=10, values_only=True)))
         if cabecalho is None:
             avisos.append(f'Aba "{folha.title}" ficou de fora: não tem a linha com NOME.')
@@ -196,6 +217,13 @@ class Resultado:
     # Titular novo numa empresa com mais de uma unidade: as opções e a escolhida.
     unidades: list[Unidade] = field(default_factory=list)
     escolhida: int | None = None
+
+
+class Documentos(NamedTuple):
+    """O CPF e o nascimento da linha, quando a planilha tem essas colunas."""
+
+    cpf: str | None
+    nascimento: date | None
 
 
 class NaoImportarError(Exception):
@@ -288,9 +316,10 @@ class Importacao:
         if digitada_em is None:
             raise ValidationError("Falta a DATA DIGITAÇÃO.")
         vigencia = self._data(linha, "vigencia", "INICIO")
+        documentos = self._cpf_e_nascimento(linha)
         candidatos, ambiguo = self._plano(linha)
         solicitante = self._solicitante(linha)
-        pessoa = self._pessoa(linha, solicitante)
+        pessoa = self._pessoa(linha, solicitante, documentos)
         contrato, plano = self._escolher_pela_pessoa(candidatos, pessoa, ambiguo)
         falta_o_plano = ""
         if plano is None:
@@ -382,6 +411,20 @@ class Importacao:
             except ValueError:
                 continue
         raise ValidationError(f"{coluna} inválida: {texto}.")
+
+    @classmethod
+    def _cpf_e_nascimento(cls, linha: Linha) -> Documentos:
+        """O CPF (só os números) e o nascimento da linha; o que estiver errado é problema."""
+        cpf = None
+        if linha["cpf"]:
+            documento = CPF(CPF(linha["cpf"]).valor.zfill(11))
+            if not documento.valido():
+                raise ValidationError(f"CPF inválido: {linha['cpf']}. Confira o número.")
+            cpf = documento.valor
+        nascimento = cls._data(linha, "nascimento", "NASCIMENTO")
+        if nascimento and not date(1900, 1, 1) <= nascimento <= date.today():
+            raise ValidationError(f"NASCIMENTO inválido: {linha['nascimento']}.")
+        return Documentos(cpf, nascimento)
 
     @staticmethod
     def _carteirinha_e_observacao(linha: Linha) -> tuple[str, str]:
@@ -517,14 +560,32 @@ class Importacao:
         )
         return None
 
-    def _pessoa(self, linha: Linha, solicitante: Contato | None) -> Beneficiario:
+    def _pessoa(
+        self, linha: Linha, solicitante: Contato | None, documentos: Documentos
+    ) -> Beneficiario:
+        pessoa = self._achar_pessoa(linha, documentos)
+        if pessoa is None:
+            if linha.alteracao:
+                raise ValidationError(
+                    "Titular sem cadastro: na alteração, a pessoa já tem um plano."
+                )
+            return self._novo_titular(linha, linha["cadastro"], solicitante, documentos)
+        self._conferir_documentos(pessoa, documentos)
+        return pessoa
+
+    def _achar_pessoa(self, linha: Linha, documentos: Documentos) -> Beneficiario | None:
+        """A pessoa da linha: o titular pela matrícula, pelo CPF ou pelo nome; o dependente
+        pelo CPF ou pelo nome. None é titular sem cadastro."""
         nome = chave(linha["nome"])
+        pelo_cpf = self._pelo_cpf(documentos.cpf)
         if linha.dependente:
+            if pelo_cpf:
+                return self._conferir_pelo_cpf(pelo_cpf, linha, titular=False)
             achados = [p for p in self.pessoas if not p.eh_titular and chave(p.nome) == nome]
             if len(achados) == 1:
                 return achados[0]
             if achados:
-                raise ValidationError("Há mais de um dependente com este nome.")
+                raise ValidationError("Há mais de um dependente com este nome: informe o CPF.")
             raise ValidationError(
                 "Dependente sem cadastro: cadastre pela página do titular e importe de novo."
             )
@@ -539,14 +600,64 @@ class Importacao:
                 if chave(pessoa.nome) != nome:
                     self.avisos.append(f"No sistema, a matrícula {matricula} é de {pessoa.nome}.")
                 return pessoa
+        if pelo_cpf:
+            pessoa = self._conferir_pelo_cpf(pelo_cpf, linha, titular=True)
+            return self._completar_matricula(pessoa, matricula)
         achados = [p for p in titulares if chave(p.nome) == nome]
+        if len(achados) > 1 and documentos.nascimento:
+            achados = [p for p in achados if p.data_nascimento == documentos.nascimento] or achados
         if len(achados) > 1:
             raise ValidationError("Há mais de um titular com este nome: informe a matrícula.")
         if achados:
             return self._completar_matricula(achados[0], matricula)
-        if linha.alteracao:
-            raise ValidationError("Titular sem cadastro: na alteração, a pessoa já tem um plano.")
-        return self._novo_titular(linha, matricula, solicitante)
+        return None
+
+    def _pelo_cpf(self, cpf: str | None) -> Beneficiario | None:
+        return next((p for p in self.pessoas if cpf and p.cpf == cpf), None)
+
+    @staticmethod
+    def _conferir_pelo_cpf(pessoa: Beneficiario, linha: Linha, titular: bool) -> Beneficiario:
+        """A pessoa que tem o CPF da linha precisa ter o mesmo nome e papel da linha."""
+        if pessoa.eh_titular != titular:
+            papel = "titular" if pessoa.eh_titular else f"dependente de {pessoa.titular.nome}"
+            raise ValidationError(f"No sistema, este CPF é de {pessoa.nome}, {papel}.")
+        if chave(pessoa.nome) != chave(linha["nome"]):
+            raise ValidationError(
+                f"No sistema, este CPF é de {pessoa.nome}. Confira o nome ou o CPF."
+            )
+        return pessoa
+
+    def _conferir_documentos(self, pessoa: Beneficiario, documentos: Documentos) -> None:
+        """O CPF e o nascimento da planilha batem com o cadastro; o que falta é preenchido."""
+        cpf, nascimento = documentos
+        if cpf and pessoa.cpf and cpf != pessoa.cpf:
+            raise ValidationError(
+                f"No sistema, {pessoa.nome} tem outro CPF ({pessoa.cpf_formatado})."
+            )
+        if cpf and not pessoa.cpf and (outra := self._pelo_cpf(cpf)):
+            dono = (
+                outra.nome if outra.eh_titular else f"{outra.nome}, dependente de {outra.titular}"
+            )
+            raise ValidationError(f"No sistema, este CPF é de {dono}.")
+        if nascimento and pessoa.data_nascimento and nascimento != pessoa.data_nascimento:
+            raise ValidationError(
+                f"No sistema, {pessoa.nome} nasceu em {pessoa.data_nascimento:%d/%m/%Y}."
+            )
+        preenchidos = []
+        if cpf and not pessoa.cpf:
+            pessoa.cpf = cpf
+            preenchidos.append(("cpf", "CPF"))
+        if nascimento and not pessoa.data_nascimento:
+            pessoa.data_nascimento = nascimento
+            preenchidos.append(("data_nascimento", "nascimento"))
+        if not preenchidos:
+            return
+        pessoa.full_clean()
+        pessoa.save(update_fields=[campo for campo, _ in preenchidos] + ["atualizado_em"])
+        rotulos = " e ".join(rotulo for _, rotulo in preenchidos)
+        plural = "preenchidos" if len(preenchidos) > 1 else "preenchido"
+        texto = f"{rotulos} {plural} no cadastro da pessoa."
+        self.avisos.append(texto[0].upper() + texto[1:])
 
     def _completar_matricula(self, pessoa: Beneficiario, matricula: str) -> Beneficiario:
         if matricula and pessoa.matricula and not mesmo_codigo(pessoa.matricula, matricula):
@@ -557,16 +668,27 @@ class Importacao:
             self.avisos.append("Matrícula preenchida no cadastro da pessoa.")
         return pessoa
 
-    def _novo_titular(self, linha: Linha, matricula: str, solicitante) -> Beneficiario:
+    def _novo_titular(
+        self, linha: Linha, matricula: str, solicitante, documentos: Documentos
+    ) -> Beneficiario:
         unidade = self._unidade_do_titular_novo(linha, solicitante)
         pessoa = Beneficiario(
-            cliente=self.cliente, nome=linha["nome"], matricula=matricula, unidade=unidade
+            cliente=self.cliente,
+            nome=linha["nome"],
+            matricula=matricula,
+            unidade=unidade,
+            cpf=documentos.cpf,
+            data_nascimento=documentos.nascimento,
         )
         pessoa.full_clean()
         pessoa.save()
         self.pessoas.append(pessoa)
+        campos = ["nome", "matrícula"]
+        campos += ["CPF"] if documentos.cpf else []
+        campos += ["nascimento"] if documentos.nascimento else []
+        lista = ", ".join(campos[:-1]) + " e " + campos[-1]
         onde = f", na unidade {unidade}" if unidade else ""
-        self.avisos.append(f"Titular novo: cadastrado só com nome e matrícula{onde}.")
+        self.avisos.append(f"Titular novo: cadastrado só com {lista}{onde}.")
         return pessoa
 
     def _unidade_do_titular_novo(self, linha: Linha, solicitante) -> Unidade | None:

@@ -14,13 +14,17 @@
   <div class="card-header fw-semibold">Enviar a planilha de controle de uma empresa</div>
   <div class="card-body">
     <p class="text-body-secondary">
-      Vale a planilha no modelo do escritório ou a baixada aqui. Nada é gravado antes da sua confirmação: primeiro
+      Vale a planilha no modelo do escritório, a baixada em Planilha mensal ou o modelo de inclusões em lote: escolha
+      a empresa e clique em "Baixar modelo". Ele já vem com listas para escolher o solicitante, o status, o plano e
+      a filial. Nada é gravado antes da sua confirmação: primeiro
       aparece uma prévia do que vai acontecer com cada linha.
     </p>
     <ul class="small text-body-secondary">
-      <li>O titular é achado pela matrícula (coluna CADASTRO) ou pelo nome. Se ainda não tem cadastro, entra só com
-        nome e matrícula, para completar depois.</li>
-      <li>O dependente é achado pelo nome e precisa já estar cadastrado na página do titular.</li>
+      <li>O titular é achado pela matrícula (coluna CADASTRO), pelo CPF ou pelo nome. Se ainda não tem cadastro, entra
+        com nome, matrícula e, se a planilha tiver, CPF e nascimento, para completar depois.</li>
+      <li>O dependente é achado pelo CPF ou pelo nome e precisa já estar cadastrado na página do titular.</li>
+      <li>As colunas CPF e NASCIMENTO são opcionais. Se existirem, são conferidas com o cadastro: o que falta é
+        preenchido, e a linha com CPF inválido ou diferente do cadastro fica de fora.</li>
       <li>A linha "Processado" entra no plano na data de INICIO, com a carteirinha; a "Pendente" fica em análise.</li>
       <li>O que já está no sistema não se repete. Se o pedido estava em aberto e a planilha diz Processado, ele avança.</li>
     </ul>
@@ -39,6 +43,7 @@
         <div class="col-md-3">
           <div class="form-label invisible" aria-hidden="true">.</div>
           <button type="submit" class="btn btn-primary w-100">Ver prévia</button>
+          <button type="submit" class="btn btn-outline-primary w-100 mt-2" formaction="{% url 'movimentacoes:modelo_planilha' %}" formnovalidate>Baixar modelo</button>
         </div>
       </div>
     </form>
@@ -94,7 +99,8 @@
         {% for r in resultados %}
           <tr>
             <td class="text-body-secondary">{{ r.linha.numero }}</td>
-            <td class="fw-semibold">{{ r.linha.nome }}</td>
+            <td><span class="fw-semibold">{{ r.linha.nome }}</span>
+              {% if r.linha.cpf or r.linha.nascimento %}<div class="small text-body-secondary text-nowrap">{% if r.linha.cpf %}CPF {{ r.linha.cpf_formatado }}{% endif %}{% if r.linha.cpf and r.linha.nascimento %} · {% endif %}{% if r.linha.nascimento %}nasc. {{ r.linha.nascimento }}{% endif %}</div>{% endif %}</td>
             <td>{{ r.linha.cadastro|default:"—" }}</td>
             <td>{{ r.linha.plano|default:"—" }}</td>
             <td class="text-nowrap">{{ r.linha.digitada_em|default:"—" }}</td>

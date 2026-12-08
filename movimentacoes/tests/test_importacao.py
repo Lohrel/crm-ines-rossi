@@ -326,6 +326,148 @@ def test_linhas_com_problema_ficam_de_fora(empresa, usuario, ana, pleno):
     assert not Beneficiario.objects.filter(nome="Dora Nova").exists()
 
 
+# A aba com as colunas CPF e NASCIMENTO no fim (dados fictícios).
+COM_DOCUMENTOS = [*UNIMED, "CPF", "DATA DE NASCIMENTO"]
+
+
+def com_documentos(nome, cadastro, cpf="", nascimento=None, **extra):
+    return [*na_unimed(nome, cadastro, **extra), cpf, nascimento]
+
+
+def aba_com_documentos(*linhas):
+    return ("UNIMED", COM_DOCUMENTOS, linhas)
+
+
+def test_le_o_cpf_e_o_nascimento():
+    planilha = xlsx(
+        aba_com_documentos(
+            com_documentos("Dora Nova", 9001, 1234567890, datetime(1990, 5, 4)),
+            com_documentos("Eli Novo", 9002, "123.456.789-09", "04/05/1991"),
+        )
+    )
+    linhas, _ = ler_planilha(planilha)
+    # O Excel guarda o CPF como número e tira o zero da frente.
+    assert [(linha["cpf"], linha["nascimento"]) for linha in linhas] == [
+        ("01234567890", "04/05/1990"),
+        ("123.456.789-09", "04/05/1991"),
+    ]
+
+
+def test_titular_novo_entra_com_cpf_e_nascimento(empresa, usuario, filial, pleno, contato_rh):
+    linha = com_documentos("Dora Nova", 9001, "123.456.789-09", datetime(1990, 5, 4))
+    [resultado] = importar(empresa, usuario, aba_com_documentos(linha))
+    assert resultado.situacao == IMPORTAR
+    assert resultado.avisos == [
+        "Titular novo: cadastrado só com nome, matrícula, CPF e nascimento, "
+        "na unidade Exemplo Centro."
+    ]
+    dora = Beneficiario.objects.get(nome="Dora Nova")
+    assert (dora.cpf, dora.data_nascimento) == ("12345678909", date(1990, 5, 4))
+
+
+def test_cpf_e_nascimento_que_faltam_sao_preenchidos(empresa, usuario, ana, pleno, contato_rh):
+    ana.cpf = None
+    ana.save()
+    linha = com_documentos("Ana Titular", 4521, "529.982.247-25", "15/03/1985")
+    [resultado] = importar(empresa, usuario, aba_com_documentos(linha))
+    assert resultado.situacao == IMPORTAR
+    assert resultado.avisos == ["CPF e nascimento preenchidos no cadastro da pessoa."]
+    ana.refresh_from_db()
+    assert (ana.cpf, ana.data_nascimento) == ("52998224725", date(1985, 3, 15))
+
+
+def test_titular_achado_pelo_cpf(empresa, usuario, ana, pleno):
+    # Sem a matrícula na planilha, o CPF acha a pessoa mesmo com outro titular de mesmo nome.
+    Beneficiario.objects.create(cliente=empresa, unidade=ana.unidade, nome="Ana Titular")
+    linha = com_documentos("Ana Titular", "", "52998224725")
+    [resultado] = importar(empresa, usuario, aba_com_documentos(linha))
+    assert resultado.situacao == IMPORTAR
+    assert Movimentacao.objects.get().beneficiario == ana
+
+
+def test_dependente_achado_pelo_cpf(empresa, usuario, ana, conjuge, pleno):
+    conjuge.cpf = "11144477735"
+    conjuge.save()
+    # Outro dependente com o mesmo nome: sem o CPF, a linha ficaria de fora.
+    Beneficiario.objects.create(cliente=empresa, titular=ana, parentesco="FI", nome="Bruno Cônjuge")
+    linha = com_documentos("Bruno Cônjuge", "Dependente", "111.444.777-35")
+    [resultado] = importar(empresa, usuario, aba_com_documentos(linha))
+    assert resultado.situacao == IMPORTAR
+    assert Movimentacao.objects.get().beneficiario == conjuge
+
+
+def test_cpf_e_nascimento_que_nao_batem_deixam_a_linha_de_fora(
+    empresa, usuario, ana, conjuge, pleno
+):
+    ana.data_nascimento = date(1985, 3, 15)
+    ana.save()
+    resultados = importar(
+        empresa,
+        usuario,
+        aba_com_documentos(
+            com_documentos("Ana Titular", 4521, "111.111.111-12"),
+            com_documentos("Ana Titular", 4521, "11144477735"),
+            com_documentos("Ana Titular", 4521, "", "16/03/1985"),
+            com_documentos("Ana Titular", 4521, "", "31/02/1985"),
+            com_documentos("Ana Titular", 4521, "", "10/10/2050"),
+            com_documentos("Dora Nova", "", "529.982.247-25"),
+            com_documentos("Bruno Cônjuge", "Dependente", "52998224725"),
+        ),
+    )
+    assert situacoes(resultados) == [
+        (PROBLEMA, "CPF inválido: 111.111.111-12. Confira o número."),
+        (PROBLEMA, "No sistema, Ana Titular tem outro CPF (529.982.247-25)."),
+        (PROBLEMA, "No sistema, Ana Titular nasceu em 15/03/1985."),
+        (PROBLEMA, "NASCIMENTO inválida: 31/02/1985."),
+        (PROBLEMA, "NASCIMENTO inválido: 10/10/2050."),
+        (PROBLEMA, "No sistema, este CPF é de Ana Titular. Confira o nome ou o CPF."),
+        (PROBLEMA, "No sistema, este CPF é de Ana Titular, titular."),
+    ]
+    assert not Movimentacao.objects.exists()
+    assert not Beneficiario.objects.filter(nome="Dora Nova").exists()
+    conjuge.refresh_from_db()
+    assert conjuge.cpf is None
+
+
+def test_cpf_de_outra_pessoa_nao_e_preenchido(empresa, usuario, ana, conjuge, pleno):
+    """Regra da etapa 12d: o mesmo CPF não fica em duas pessoas do cliente."""
+    conjuge.cpf = "11144477735"
+    conjuge.save()
+    ana.cpf = None
+    ana.save()
+    [resultado] = importar(
+        empresa, usuario, aba_com_documentos(com_documentos("Ana Titular", 4521, "11144477735"))
+    )
+    assert situacoes([resultado]) == [
+        (PROBLEMA, "No sistema, este CPF é de Bruno Cônjuge, dependente de Ana Titular.")
+    ]
+    ana.refresh_from_db()
+    assert ana.cpf is None
+
+
+def test_mesmo_cpf_em_duas_pessoas_novas_da_planilha(empresa, usuario, filial, pleno, contato_rh):
+    resultados = importar(
+        empresa,
+        usuario,
+        aba_com_documentos(
+            com_documentos("Dora Nova", 9001, "12345678909"),
+            com_documentos("Eli Novo", 9002, "12345678909"),
+        ),
+    )
+    assert situacoes(resultados)[1] == (
+        PROBLEMA,
+        "No sistema, este CPF é de Dora Nova. Confira o nome ou o CPF.",
+    )
+    assert not Beneficiario.objects.filter(nome="Eli Novo").exists()
+
+
+def test_planilha_sem_as_colunas_continua_igual(empresa, usuario, ana, pleno, contato_rh):
+    ana.cpf = None
+    ana.save()
+    [resultado] = importar(empresa, usuario, aba_unimed(na_unimed("Ana Titular", 4521)))
+    assert resultado.situacao == IMPORTAR and resultado.avisos == []
+
+
 def test_aba_dental_sem_a_coluna_plano(empresa, usuario, seguradora, matriz, filial, ana, pleno):
     """Sem PLANO, vale o único plano do ramo da aba; com mais de um, a coluna é necessária."""
     linha = ["", 4521, "Ana Titular", 555, DIGITADA, OUTUBRO]
@@ -501,6 +643,13 @@ def test_enviar_ver_a_previa_e_confirmar(logado, empresa, ana, pleno, contato_rh
     assert "Planilha importada" in pagina and "1 importada" in pagina
     assert f"?cliente={empresa.pk}&amp;situacao=todas" in pagina
     assert Movimentacao.objects.get().registrada_por.username == "ana"
+
+
+def test_previa_mostra_o_cpf_e_o_nascimento(logado, empresa, ana, pleno, contato_rh):
+    linha = com_documentos("Ana Titular", 4521, "529.982.247-25", "15/03/1985")
+    pagina = enviar(logado, empresa, xlsx(aba_com_documentos(linha)))
+    assert "CPF 529.982.247-25 · nasc. 15/03/1985" in pagina
+    assert "Nascimento preenchido no cadastro da pessoa." in pagina
 
 
 def test_confirmar_pede_a_unidade_do_titular_novo(logado, empresa, matriz, filial, pleno):
