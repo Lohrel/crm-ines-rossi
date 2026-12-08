@@ -61,6 +61,7 @@ Cada etapa só começa quando a anterior está testada e em uso.
 - [ ] **20.** Funcionário novo numa tela só: o cadastro do titular (e do dependente) traz o pedido de inclusão, com um pedido Em análise para cada plano marcado, e a lista de Movimentações ganha o botão "Nova inclusão"
 - [ ] **21.** Empresas com muitas filiais: na página da empresa, cada unidade é uma linha com o nome, que abre os dados ao clicar (com filtro acima de 5 unidades), e os contatos e contratos resumem as unidades ("Todas as 45 unidades", "18 de 45 unidades", que abre a lista); nos formulários, as unidades ficam em colunas, com "Marcar todas"
 - [ ] **22.** Parentesco do dependente opcional: o dependente pode ser cadastrado sem o parentesco e aparece como "Dependente" nas telas, nos relatórios e no Excel
+- [ ] **23.** CPF e nascimento na planilha mensal: a importação aceita as colunas CPF e NASCIMENTO (opcionais), acha a pessoa também pelo CPF, cadastra o titular novo com eles, preenche o que falta no cadastro e deixa de fora a linha com CPF inválido ou que não bate com o cadastro
 
 As telas usam o Bootstrap com as cores, a fonte e o logo da corretora (etapa 10a). Problemas de uso encontrados nos testes são corrigidos na própria etapa.
 
